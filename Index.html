@@ -1,0 +1,506 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPS Map Camera</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+}
+
+header {
+    background: #172b45;
+    padding: 16px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.container {
+    max-width: 600px;
+    margin: auto;
+    padding: 15px;
+}
+
+video, #result {
+    width: 100%;
+    border-radius: 12px;
+    background: black;
+}
+
+#result {
+    display: none;
+    margin-top: 15px;
+}
+
+input {
+    width: 100%;
+    padding: 13px;
+    margin: 6px 0 12px;
+    border: none;
+    border-radius: 7px;
+    font-size: 15px;
+}
+
+label {
+    font-size: 14px;
+    color: #dce6f3;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    margin: 6px 0;
+    border: none;
+    border-radius: 8px;
+    background: #1685ed;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:active {
+    opacity: 0.8;
+}
+
+.secondary {
+    background: #34465e;
+}
+
+#status {
+    font-size: 13px;
+    color: #b8d8ff;
+    margin: 8px 0;
+}
+
+.note {
+    font-size: 12px;
+    color: #aabbd0;
+    line-height: 1.5;
+}
+</style>
+</head>
+
+<body>
+
+<header>📸 GPS Map Camera</header>
+
+<div class="container">
+
+    <h3>Enter Location Details</h3>
+
+    <label>Location Name</label>
+    <input id="locationName"
+      placeholder="Bashettihalli, Karnataka, India">
+
+    <label>Complete Address</label>
+    <input id="address"
+      placeholder="House number, village, district, state">
+
+    <label>PIN Code</label>
+    <input id="pincode" placeholder="562163">
+
+    <button onclick="getGPS()">
+        📍 Get Current GPS Location
+    </button>
+
+    <p id="status">Location: Not fetched yet</p>
+
+    <label>Latitude</label>
+    <input id="latitude" placeholder="GPS latitude">
+
+    <label>Longitude</label>
+    <input id="longitude" placeholder="GPS longitude">
+
+    <h3>Camera</h3>
+
+    <video id="camera" autoplay playsinline></video>
+
+    <button onclick="startCamera()">
+        Start Camera
+    </button>
+
+    <button onclick="capturePhoto()">
+        📷 Capture Photo
+    </button>
+
+    <button class="secondary" onclick="generatePhoto()">
+        Generate GPS Camera Photo
+    </button>
+
+    <canvas id="result"></canvas>
+
+    <button id="download" onclick="downloadPhoto()"
+      style="display:none;background:#159447">
+        ⬇ Download Photo
+    </button>
+
+    <button class="secondary" onclick="resetApp()">
+        Reset
+    </button>
+
+    <p class="note">
+      Date and time are fetched from your device.
+      Manually entered addresses are not GPS verified.
+      Coordinates are displayed only when supplied or
+      fetched using GPS.
+    </p>
+
+</div>
+
+<script>
+
+const video = document.getElementById("camera");
+const canvas = document.getElementById("result");
+const ctx = canvas.getContext("2d");
+
+let photo = new Image();
+let photoCaptured = false;
+let gpsAvailable = false;
+
+// Start mobile camera
+async function startCamera() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: "environment"
+            },
+            audio: false
+        });
+
+        video.srcObject = stream;
+        document.getElementById("status").innerText =
+            "Camera started successfully";
+
+    } catch (error) {
+        alert("Camera access failed. Allow camera permission and use HTTPS.");
+        console.error(error);
+    }
+}
+
+// Capture photo
+function capturePhoto() {
+
+    if (!video.videoWidth) {
+        alert("Please start the camera first.");
+        return;
+    }
+
+    const temp = document.createElement("canvas");
+
+    temp.width = video.videoWidth;
+    temp.height = video.videoHeight;
+
+    temp.getContext("2d").drawImage(
+        video, 0, 0, temp.width, temp.height
+    );
+
+    photo.src = temp.toDataURL("image/jpeg", 0.95);
+
+    photo.onload = () => {
+        photoCaptured = true;
+        alert("Photo captured successfully!");
+    };
+}
+
+// Fetch GPS
+function getGPS() {
+
+    if (!navigator.geolocation) {
+        alert("GPS is not supported by this browser.");
+        return;
+    }
+
+    document.getElementById("status").innerText =
+        "Fetching GPS location...";
+
+    navigator.geolocation.getCurrentPosition(
+        position => {
+
+            document.getElementById("latitude").value =
+                position.coords.latitude.toFixed(6);
+
+            document.getElementById("longitude").value =
+                position.coords.longitude.toFixed(6);
+
+            gpsAvailable = true;
+
+            document.getElementById("status").innerText =
+                "GPS location fetched successfully.";
+
+        },
+
+        error => {
+            document.getElementById("status").innerText =
+                "GPS unavailable: " + error.message;
+        },
+
+        {
+            enableHighAccuracy: true,
+            timeout: 15000
+        }
+    );
+}
+
+// Rounded rectangle
+function roundedRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+}
+
+// Generate final photo
+function generatePhoto() {
+
+    if (!photoCaptured || !photo.complete) {
+        alert("Please capture a photo first.");
+        return;
+    }
+
+    const name = document.getElementById("locationName").value.trim();
+    const address = document.getElementById("address").value.trim();
+    const pin = document.getElementById("pincode").value.trim();
+
+    if (!name || !address) {
+        alert("Please enter the location name and address.");
+        return;
+    }
+
+    const width = photo.naturalWidth;
+    const height = photo.naturalHeight;
+
+    canvas.width = width;
+    canvas.height = height;
+
+    ctx.drawImage(photo, 0, 0, width, height);
+
+    // Watermark dimensions
+    const panelHeight = Math.max(210, height * 0.25);
+    const margin = width * 0.025;
+    const mapWidth = width * 0.25;
+    const panelY = height - panelHeight - margin;
+    const mapX = margin;
+    const mapY = panelY;
+
+    // GPS logo
+    const logoWidth = Math.min(width * 0.32, 340);
+    const logoHeight = Math.max(40, height * 0.055);
+
+    ctx.fillStyle = "rgba(10,20,35,0.78)";
+    roundedRect(
+        width - logoWidth - margin,
+        panelY - logoHeight - 5,
+        logoWidth,
+        logoHeight,
+        12
+    );
+
+    ctx.font = `bold ${Math.max(15, height*0.025)}px Arial`;
+    ctx.fillStyle = "white";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+        "📸 GPS Map Camera",
+        width - logoWidth/2 - margin,
+        panelY - logoHeight/2 + 7
+    );
+
+    // Map thumbnail background
+    ctx.fillStyle = "#b5b5a1";
+    roundedRect(mapX, mapY, mapWidth, panelHeight, 10);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(mapX, mapY, mapWidth, panelHeight, 10);
+    ctx.clip();
+
+    // Illustrative map roads
+    ctx.fillStyle = "#d2c8ad";
+    ctx.fillRect(mapX, mapY, mapWidth, panelHeight);
+
+    ctx.strokeStyle = "#eee8d5";
+    ctx.lineWidth = Math.max(5, width * 0.009);
+
+    for (let i = 1; i < 5; i++) {
+        ctx.beginPath();
+        ctx.moveTo(mapX + i*mapWidth/5, mapY);
+        ctx.lineTo(mapX + i*mapWidth/5, mapY+panelHeight);
+        ctx.stroke();
+    }
+
+    for (let i = 1; i < 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(mapX, mapY+i*panelHeight/6);
+        ctx.lineTo(mapX+mapWidth, mapY+i*panelHeight/6);
+        ctx.stroke();
+    }
+
+    // Location pin
+    const pinX = mapX + mapWidth/2;
+    const pinY = mapY + panelHeight*0.43;
+
+    ctx.fillStyle = "red";
+    ctx.beginPath();
+    ctx.arc(pinX, pinY, mapWidth*0.12, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(pinX-mapWidth*0.08, pinY+mapWidth*0.05);
+    ctx.lineTo(pinX, pinY+mapWidth*0.30);
+    ctx.lineTo(pinX+mapWidth*0.08, pinY+mapWidth*0.05);
+    ctx.fill();
+
+    ctx.fillStyle = "#a00000";
+    ctx.beginPath();
+    ctx.arc(pinX, pinY, mapWidth*0.05, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Information panel
+    const infoX = mapX + mapWidth + margin*0.6;
+    const infoWidth = width - infoX - margin;
+
+    ctx.fillStyle = "rgba(0,0,0,0.72)";
+    roundedRect(infoX, panelY, infoWidth, panelHeight, 10);
+
+    const pad = width*0.025;
+    const fontSize = Math.max(15, height*0.033);
+    const smallSize = Math.max(12, height*0.026);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "white";
+
+    // Location
+    ctx.font = `bold ${fontSize}px Arial`;
+    ctx.fillText(
+        name + " 🇮🇳",
+        infoX+pad,
+        panelY+fontSize*1.35
+    );
+
+    // Address
+    ctx.font = `${smallSize}px Arial`;
+
+    const fullAddress = address + (pin ? ", " + pin : "");
+    const maxTextWidth = infoWidth-pad*2;
+
+    const words = fullAddress.split(" ");
+    let line = "";
+    let lineY = panelY+fontSize*2.25;
+    const lineHeight = smallSize*1.3;
+
+    words.forEach(word => {
+        const test = line + word + " ";
+
+        if (ctx.measureText(test).width > maxTextWidth) {
+            ctx.fillText(line, infoX+pad, lineY);
+            line = word + " ";
+            lineY += lineHeight;
+        } else {
+            line = test;
+        }
+    });
+
+    ctx.fillText(line, infoX+pad, lineY);
+
+    // Coordinates
+    const lat = document.getElementById("latitude").value;
+    const lon = document.getElementById("longitude").value;
+
+    lineY += lineHeight*1.2;
+
+    if (lat && lon) {
+        ctx.fillText(
+            `Lat ${lat}°  Long ${lon}°`,
+            infoX+pad,
+            lineY
+        );
+    } else {
+        ctx.fillText(
+            "Location Source: Manual Address",
+            infoX+pad,
+            lineY
+        );
+    }
+
+    // Automatic date and time
+    const now = new Date();
+
+    const dateTime = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        weekday: "long",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+        timeZoneName: "short"
+    }).format(now);
+
+    lineY += lineHeight*1.35;
+
+    ctx.fillText(dateTime, infoX+pad, lineY);
+
+    // Exact note
+    lineY += lineHeight*1.35;
+
+    ctx.fillText(
+        "Note : Captured by GPS Map Camera",
+        infoX+pad,
+        lineY
+    );
+
+    canvas.style.display = "block";
+
+    document.getElementById("download").style.display = "block";
+
+    canvas.scrollIntoView({behavior:"smooth"});
+}
+
+// Download image
+function downloadPhoto() {
+
+    const link = document.createElement("a");
+
+    link.download = "GPS_Map_Camera_Photo.png";
+    link.href = canvas.toDataURL("image/png");
+
+    link.click();
+}
+
+// Reset
+function resetApp() {
+
+    photoCaptured = false;
+    gpsAvailable = false;
+
+    photo = new Image();
+
+    canvas.style.display = "none";
+    document.getElementById("download").style.display = "none";
+
+    document.querySelectorAll("input").forEach(input => {
+        input.value = "";
+    });
+
+    document.getElementById("status").innerText =
+        "Location: Not fetched yet";
+}
+
+</script>
+
+</body>
+</html>
